@@ -3,7 +3,9 @@
 One IAM role, bound through EKS Pod Identity to the operator's ServiceAccount
 (`external-secrets/external-secrets`), reading `apps/*` in Secrets Manager. Every
 application's `ExternalSecret` is served with it, so admitting an application needs no
-Terraform.
+Terraform. It also reads `platform/*`, the platform components' own secrets
+(Backstage), served by a separate store in platform-gitops (`aws-platform`) that only
+platform namespaces may use.
 
 Isolation between applications is therefore not in IAM: platform-gitops'
 `components/policies/tenant-secrets.yaml` admits an `ExternalSecret` in `app-<name>`
@@ -35,6 +37,7 @@ No modules.
 | [aws_eks_pod_identity_association.controller](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_pod_identity_association) | resource |
 | [aws_iam_role.controller](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role_policy.read_app_secrets](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.read_platform_secrets](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 

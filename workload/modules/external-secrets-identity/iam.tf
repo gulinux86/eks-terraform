@@ -17,7 +17,7 @@
 
 resource "aws_iam_role" "controller" {
   name        = "${var.project_name}-external-secrets"
-  description = "External Secrets Operator controller, via EKS Pod Identity: reads apps/* in Secrets Manager"
+  description = "External Secrets Operator controller, via EKS Pod Identity: reads apps/* and platform/* in Secrets Manager"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -71,8 +71,31 @@ resource "aws_iam_role_policy" "read_app_secrets" {
         "secretsmanager:DescribeSecret",
       ]
       # Secrets Manager appends a random six-character suffix to every secret's ARN;
-      # the wildcard covers it. Platform components keep their secrets outside apps/.
+      # the wildcard covers it. Platform components keep theirs under platform/.
       Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:apps/*"
+    }]
+  })
+}
+
+# The platform's own components (Backstage's GitHub credentials, its database
+# password) under platform/, separate from every application's apps/. A separate
+# statement so the tests on apps/ stay exact, and a separate store in platform-gitops
+# (`aws-platform`) that only platform namespaces may use: an application namespace
+# can name only the `aws` store (components/policies/tenant-secrets.yaml), and its
+# labels come from the tenants chart, never from the application.
+resource "aws_iam_role_policy" "read_platform_secrets" {
+  name = "read-platform-secrets"
+  role = aws_iam_role.controller.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "secretsmanager:GetSecretValue",
+        "secretsmanager:DescribeSecret",
+      ]
+      Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:platform/*"
     }]
   })
 }

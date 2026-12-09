@@ -147,6 +147,9 @@ hands the cluster to Argo CD.
   Pod Identity to `external-secrets/external-secrets`, reads `apps/*` in Secrets
   Manager for every application through one `ClusterSecretStore`. Admitting an
   application is then a change in `platform-gitops`, never an apply here.
+  - **Platform secrets** (Backstage) live under `platform/*`, in a separate policy on
+    the same role, served by a second store (`aws-platform`) whose namespace
+    condition no tenant namespace can meet.
   - **Trade-off:** IAM no longer tells applications apart. `platform-gitops`'
     `tenant-secrets` admission policy does: `app-<name>` may name only
     `apps/<name>/*`, and `SecretStore`/`PushSecret`/generators — which would use the

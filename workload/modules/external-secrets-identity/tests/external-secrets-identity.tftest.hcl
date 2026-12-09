@@ -56,3 +56,19 @@ run "reads_only_application_secrets" {
     error_message = "read only: GetSecretValue and DescribeSecret — the operator never writes (PushSecret is refused in application namespaces)"
   }
 }
+
+run "platform_secrets_are_their_own_prefix" {
+  command = plan
+
+  assert {
+    condition = jsondecode(aws_iam_role_policy.read_platform_secrets.policy).Statement[0].Resource == (
+      "arn:aws:secretsmanager:us-east-1:123456789012:secret:platform/*"
+    )
+    error_message = "platform components read platform/* only — never a wildcard that also covers apps/ or anything else"
+  }
+
+  assert {
+    condition     = length(jsondecode(aws_iam_role_policy.read_platform_secrets.policy).Statement[0].Action) == 2 && !contains(jsondecode(aws_iam_role_policy.read_platform_secrets.policy).Statement[0].Action, "secretsmanager:ListSecrets")
+    error_message = "read only, and no ListSecrets"
+  }
+}
