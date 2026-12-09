@@ -52,7 +52,7 @@ platform_source_repos = [
   "https://github.com/gulinux86/platform-gitops",
   "https://github.com/kubernetes-sigs/gateway-api",
   "https://charts.jetstack.io",
-  "https://istio-release.storage.googleapis.com/charts",
+  "https://blob.istio.io/istio-release/charts",
 
   # Karpenter ships as an OCI artifact rather than from an HTTP chart repository.
   # Argo CD checks the scheme-qualified URL against this list exactly as it does a
