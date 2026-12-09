@@ -1,0 +1,12 @@
+# This repository in the platform's catalog (Backstage, GitHub discovery).
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: eks-terraform
+  description: "The EKS cluster and its AWS plumbing, in Terraform: foundation and workload layers."
+  annotations:
+    github.com/project-slug: gulinux86/eks-terraform
+spec:
+  type: infrastructure
+  owner: platform
+  lifecycle: production
