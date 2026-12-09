@@ -72,3 +72,15 @@ variable "ingress_listener_port" {
   type        = number
   description = "Port the platform ingress load balancer listens on, and the Gateway Service port it forwards to."
 }
+
+variable "argocd_readonly_accounts" {
+  type        = list(string)
+  description = "Read-only local Argo CD accounts (role:readonly, password login), each with its password in Secrets Manager platform/argocd/<name>. [\"backstage\"] for the developer portal's Argo CD plugin."
+  default     = []
+}
+
+variable "argocd_server_insecure" {
+  type        = bool
+  description = "Argo CD over plain HTTP inside the cluster (server.insecure), so Backstage's Argo CD plugin can reach it; the UI port-forward becomes http://localhost:8080 (svc port 80). Still ClusterIP: nothing is exposed."
+  default     = false
+}

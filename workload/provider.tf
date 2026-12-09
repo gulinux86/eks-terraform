@@ -16,6 +16,12 @@ terraform {
       source  = "hashicorp/helm"
       version = "2.12.1"
     }
+
+    # Passwords for Argo CD's read-only accounts (module argocd).
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
+    }
   }
 }
 
