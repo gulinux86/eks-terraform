@@ -1,0 +1,7 @@
+# Docs in the platform portal (Backstage TechDocs): this README and any other
+# markdown in the repository.
+site_name: eks-terraform
+docs_dir: .
+plugins:
+  - techdocs-core
+  - same-dir

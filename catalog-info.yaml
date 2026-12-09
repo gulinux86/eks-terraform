@@ -6,7 +6,13 @@ metadata:
   description: "The EKS cluster and its AWS plumbing, in Terraform: foundation and workload layers."
   annotations:
     github.com/project-slug: gulinux86/eks-terraform
+    backstage.io/techdocs-ref: dir:.
+  links:
+    - url: https://github.com/gulinux86/eks-terraform/actions
+      title: GitHub Actions
+      icon: github
 spec:
   type: infrastructure
   owner: platform
   lifecycle: production
+  system: platform
