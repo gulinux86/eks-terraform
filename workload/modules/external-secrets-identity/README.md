@@ -3,7 +3,9 @@
 One IAM role, bound through EKS Pod Identity to the operator's ServiceAccount
 (`external-secrets/external-secrets`), reading `apps/*` in Secrets Manager. Every
 application's `ExternalSecret` is served with it, so admitting an application needs no
-Terraform.
+Terraform. It also reads `platform/*`, the platform components' own secrets
+(Backstage), served by a separate store in platform-gitops (`aws-platform`) that only
+platform namespaces may use.
 
 Isolation between applications is therefore not in IAM: platform-gitops'
 `components/policies/tenant-secrets.yaml` admits an `ExternalSecret` in `app-<name>`
