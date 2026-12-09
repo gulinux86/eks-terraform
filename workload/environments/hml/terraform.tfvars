@@ -89,3 +89,10 @@ gateway_service_name = "platform-gateway-istio"
 # The Gateway's HTTP listener. Plain HTTP while the load balancer is internal;
 # TLS terminates here when the external path lands.
 ingress_listener_port = 80
+
+# Backstage's Argo CD plugin (platform-gitops components/backstage) logs in as this
+# account; its password is generated and kept in Secrets Manager platform/argocd/backstage.
+argocd_readonly_accounts = ["backstage"]
+# The plugin cannot trust Argo CD's self-signed certificate: plain HTTP in the cluster.
+# UI port-forward: kubectl -n argocd port-forward svc/argocd-server 8080:80 → http://localhost:8080
+argocd_server_insecure = true

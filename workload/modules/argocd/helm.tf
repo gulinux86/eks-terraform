@@ -66,6 +66,40 @@ resource "helm_release" "argocd" {
 
   # Give the release room to pull images and pass readiness on small nodes; the
   # default 5m is tight when several pods start at once on a two-node cluster.
+  set {
+    name  = "configs.params.server\\.insecure"
+    value = tostring(var.server_insecure)
+  }
+
+  # Read-only local accounts (var.readonly_accounts). `login` is the capability a
+  # tool needs to exchange the password for a session token; role:readonly lets it
+  # see applications and nothing more — no sync, no delete, no settings.
+  dynamic "set" {
+    for_each = toset(var.readonly_accounts)
+    content {
+      name  = "configs.cm.accounts\\.${set.value}"
+      value = "login"
+    }
+  }
+
+  dynamic "set" {
+    for_each = length(var.readonly_accounts) > 0 ? [1] : []
+    content {
+      name  = "configs.rbac.policy\\.csv"
+      value = join("\n", [for a in sort(var.readonly_accounts) : "g\\, ${a}\\, role:readonly"])
+    }
+  }
+
+  # The bcrypt hash random_password keeps in state: stable across plans, so the
+  # release does not change on every apply the way bcrypt() would.
+  dynamic "set_sensitive" {
+    for_each = toset(var.readonly_accounts)
+    content {
+      name  = "configs.secret.extra.accounts\\.${set_sensitive.value}\\.password"
+      value = random_password.readonly[set_sensitive.value].bcrypt_hash
+    }
+  }
+
   timeout = 900
   wait    = true
 }

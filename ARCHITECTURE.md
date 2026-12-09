@@ -160,6 +160,11 @@ hands the cluster to Argo CD.
     injected at pod creation), so `argocd_bootstrap` depends on it.
 - **Argo CD, installed and then left alone.** Terraform installs it and stops; from
   there custom resources arrive from Git, avoiding the plan-time CRD-schema problem.
+  - **Read-only accounts** (`argocd_readonly_accounts`, `["backstage"]`): local
+    accounts with `role:readonly` and password login, for tools that read
+    application status. The password is generated with the cluster and kept in
+    Secrets Manager `platform/argocd/<name>`, which External Secrets serves to
+    platform namespaces — so a rebuilt cluster needs no manual token step.
 - **The handover: two `AppProject`s and one root `Application`.** The projects are the
   privilege boundary and live in Terraform, because a boundary stored in the
   repository it governs can be widened by anyone who can commit there.

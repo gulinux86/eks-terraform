@@ -71,6 +71,10 @@ module "argocd" {
   tags          = data.terraform_remote_state.foundation.outputs.tags
   chart_version = var.argocd_chart_version
 
+  # Backstage's Argo CD plugin reads application status through this account.
+  readonly_accounts = var.argocd_readonly_accounts
+  server_insecure   = var.argocd_server_insecure
+
   # Not a dependency Terraform can infer, and not strictly required — but it keeps
   # the apply order legible: cluster add-ons first, then the GitOps controller.
   depends_on = [module.eks_aws_load_balancer_controller]

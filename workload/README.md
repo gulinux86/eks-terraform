@@ -45,6 +45,7 @@ group registers nothing and the load balancer answers 503. See
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 5.40.0 |
 | <a name="requirement_helm"></a> [helm](#requirement\_helm) | 2.12.1 |
 | <a name="requirement_kubernetes"></a> [kubernetes](#requirement\_kubernetes) | 2.25.2 |
+| <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.7 |
 
 ## Providers
 
@@ -77,6 +78,8 @@ group registers nothing and the load balancer answers 503. See
 | <a name="input_apps_repo_url"></a> [apps\_repo\_url](#input\_apps\_repo\_url) | Git repository that will hold applications. Declared before the repository exists so the privilege boundary is reviewed before there is pressure to bend it. | `string` | n/a | yes |
 | <a name="input_apps_source_repos"></a> [apps\_source\_repos](#input\_apps\_source\_repos) | Repositories the apps project may source from, chart repositories included. | `list(string)` | n/a | yes |
 | <a name="input_argocd_chart_version"></a> [argocd\_chart\_version](#input\_argocd\_chart\_version) | argo-cd Helm chart version. Chart 10.4.0 ships Argo CD v3.5.1. | `string` | n/a | yes |
+| <a name="input_argocd_readonly_accounts"></a> [argocd\_readonly\_accounts](#input\_argocd\_readonly\_accounts) | Read-only local Argo CD accounts (role:readonly, password login), each with its password in Secrets Manager platform/argocd/<name>. ["backstage"] for the developer portal's Argo CD plugin. | `list(string)` | `[]` | no |
+| <a name="input_argocd_server_insecure"></a> [argocd\_server\_insecure](#input\_argocd\_server\_insecure) | Argo CD over plain HTTP inside the cluster (server.insecure), so Backstage's Argo CD plugin can reach it; the UI port-forward becomes http://localhost:8080 (svc port 80). Still ClusterIP: nothing is exposed. | `bool` | `false` | no |
 | <a name="input_foundation_state_bucket"></a> [foundation\_state\_bucket](#input\_foundation\_state\_bucket) | S3 bucket holding the foundation layer state | `string` | n/a | yes |
 | <a name="input_foundation_state_key"></a> [foundation\_state\_key](#input\_foundation\_state\_key) | Foundation layer state key (e.g. foundation/hml/terraform.tfstate) | `string` | n/a | yes |
 | <a name="input_gateway_namespace"></a> [gateway\_namespace](#input\_gateway\_namespace) | Namespace of the Service istiod generates for the platform Gateway. Must match the Gateway's namespace in the platform GitOps repository. | `string` | n/a | yes |
