@@ -7,6 +7,9 @@ metadata:
   annotations:
     github.com/project-slug: gulinux86/eks-terraform
     backstage.io/techdocs-ref: dir:.
+    # The Argo CD tab: the root Application is what this repository hands over
+    # (workload/modules/argocd-bootstrap).
+    argocd/app-name: root
   links:
     - url: https://github.com/gulinux86/eks-terraform/actions
       title: GitHub Actions
