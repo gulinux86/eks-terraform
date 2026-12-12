@@ -108,14 +108,25 @@ curl -s http://<that name>/sim/
 Nothing in the platform is exposed; reach the UIs by port-forward:
 
 ```bash
-kubectl -n argocd        port-forward svc/argocd-server 8080:443              # :8080  admin
+kubectl -n argocd        port-forward svc/argocd-server 8080:80               # :8080  admin
 kubectl -n observability port-forward svc/kube-prometheus-stack-grafana 3000:80   # :3000  admin
 kubectl -n observability port-forward svc/kiali 20001:20001                   # :20001 no login
+kubectl -n backstage     port-forward svc/backstage 7007:7007                 # :7007  GitHub sign-in
 ```
 
-Argo CD's and Grafana's passwords are in `argocd-initial-admin-secret` and
-`kube-prometheus-stack-grafana` — both chart-generated, and regenerated on every
-deploy. Kiali is read-only and unauthenticated, because the only way to reach it is a
+Argo CD serves plain HTTP inside the cluster (`argocd_server_insecure`), hence port 80.
+
+Argo CD's password is in `argocd-initial-admin-secret` (created at install, new with
+each cluster). Grafana's is in `grafana-admin`, generated once in the cluster by
+platform-gitops (`components/observability/credentials`) — stable for the cluster's
+life, not regenerated on every render:
+
+```bash
+kubectl -n argocd        get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+Kiali is read-only and unauthenticated, because the only way to reach it is a
 port-forward from a machine that already has cluster credentials.
 
 **Kiali needs traffic before it shows anything.** Its graph is drawn from
