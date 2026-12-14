@@ -67,6 +67,10 @@ platform_source_repos = [
   # operator holds no AWS permissions of its own; what each namespace may read is
   # decided by a per-application IAM role, not by this entry.
   "https://charts.external-secrets.io",
+
+  # OpenCost (platform-gitops apps/10-opencost.yaml): cost allocation per namespace
+  # and workload, read by Backstage's Costs page.
+  "https://opencost.github.io/opencost-helm-chart",
 ]
 
 apps_source_repos = ["https://github.com/gulinux86/app-gitops"]
