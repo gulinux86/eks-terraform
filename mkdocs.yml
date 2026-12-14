@@ -2,6 +2,10 @@
 # markdown in the repository.
 site_name: eks-terraform
 docs_dir: .
+# Translations (X.pt.md beside X.md) are reached from their page's language link,
+# and Backstage opens them when the portal is in Portuguese; not from the nav.
+not_in_nav: |
+  *.pt.md
 plugins:
   - techdocs-core
   - same-dir

@@ -1,5 +1,7 @@
 # eks-terraform
 
+[Português](README.pt.md) · English
+
 A private Amazon EKS platform in Terraform, handed over to Argo CD.
 
 Terraform builds the network, the cluster and the AWS-side plumbing, then stops at a
