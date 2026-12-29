@@ -161,7 +161,7 @@ Apague o `upgrade/eks-<minor>` depois do merge se ele ainda existir — o
 | `security-scan` | PR, dispatch | scan de IaC com Trivy; falha em HIGH/CRITICAL |
 | `terraform-docs` | PR, dispatch | falha quando um README entre os marcadores `BEGIN_TF_DOCS` está desatualizado |
 | `lint` | PR, dispatch | actionlint nos workflows (expressões, contextos e shellcheck em todo bloco `run:`) e shellcheck em todo `*.sh` versionado |
-| `terraform-deploy` | dispatch (env + camada) | condicionado a testes, validate e Trivy, depois `plan -out` → `apply tfplan` |
+| `terraform-deploy` | dispatch (env + camada) | condicionado a testes, validate e Trivy; depois, por camada, plan → aprovação na página da execução → apply desse mesmo plan (§9) |
 | `terraform-destroy` | dispatch (env + camada + confirmação digitada) | teardown ordenado (§11) |
 | `eks-upgrade-pr` | dispatch (minor de destino) | sobe a versão do Kubernetes e as seis versões de add-ons em hml e prod, confere se Karpenter, Istio, cert-manager e Argo CD a suportam; envia um branch e abre o PR (§13) |
 | `eks-upgrade` | dispatch (env) | atualiza um cluster vivo: preflight, compatibilidade dos componentes, redundância do caminho do tráfego, depois control plane, nós de sistema, add-ons e — segurados até o fim — os nós do Karpenter, com um gate de saúde após cada fase e uma probe pelo ALB de ingress reportando requisições com falha por fase (§13) |

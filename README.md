@@ -157,7 +157,7 @@ refuses to overwrite an existing branch.
 | `security-scan` | PR, dispatch | Trivy IaC scan; fails on HIGH/CRITICAL |
 | `terraform-docs` | PR, dispatch | Fails when a README between the `BEGIN_TF_DOCS` markers is out of date |
 | `lint` | PR, dispatch | actionlint on the workflows (expressions, contexts, and shellcheck on every `run:` block) and shellcheck on every tracked `*.sh` |
-| `terraform-deploy` | dispatch (env + layer) | Gated on tests, validate and Trivy, then `plan -out` → `apply tfplan` |
+| `terraform-deploy` | dispatch (env + layer) | Gated on tests, validate and Trivy; then, per layer, plan → approval on the run page → apply of that same plan (§9) |
 | `terraform-destroy` | dispatch (env + layer + typed confirm) | Ordered teardown (§11) |
 | `eks-upgrade-pr` | dispatch (target minor) | Bumps the Kubernetes version and the six add-on pins in hml and prod, checks Karpenter, Istio, cert-manager and Argo CD support it; pushes a branch and opens the PR (§13) |
 | `eks-upgrade` | dispatch (env) | Upgrades a live cluster: preflight, component compatibility, traffic-path redundancy, then control plane, system nodes, add-ons and — held until last — Karpenter nodes, with a health gate after each phase and a probe through the ingress ALB reporting failed requests per phase (§13) |

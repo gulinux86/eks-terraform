@@ -179,7 +179,8 @@ behind the target:
 
 1. On a branch, set hml's `kubernetes_version` and six pins back to the previous
    minor's values (git history has them) and merge it.
-2. `terraform-destroy` for hml, then `terraform-deploy` hml/both.
+2. `terraform-destroy` for hml, then `terraform-deploy` hml/both, approving the plan of
+   each layer.
 3. Delete `upgrade/eks-<target>` if it exists.
 4. `eks-upgrade-pr` with the target, merge, then `eks-upgrade` for hml.
 

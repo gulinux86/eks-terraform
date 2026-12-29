@@ -255,7 +255,23 @@ Delivered by Argo CD (waves 9 and 10), not as an AWS add-on.
   and the immutable `repo:<owner>@<id>/<repo>@<id>` that newer repositories get; a
   trust with only the first silently refuses every new repository.
 - **Deploys are never automatic on merge.** `workflow_dispatch`, gated on tests,
-  `validate` and Trivy, applying a saved plan.
+  `validate` and Trivy.
+- **The plan is approved before it is applied**, per layer (`_terraform-apply.yml`):
+  plan → a reviewer of the `<env>-approval` Environment reads it → that same file is
+  applied. A plan that changes nothing asks for no approval.
+  - The approval is its own Environment and its own job, without credentials. The
+    deploy role trusts `environment:<env>`, so a reviewer on that one pauses the plan
+    as well and approves blind.
+  - `both` on a new environment is two approvals: `workload` cannot be planned until
+    `foundation` exists.
+  - The plan file waits in the state bucket (`plans/`), not in a workflow artifact:
+    the repository is public, artifacts are downloadable, and a plan holds sensitive
+    values in clear. It is deleted when the run ends. The run page lists addresses and
+    actions only.
+  - The run fails before planning if the approval Environment has no required
+    reviewer: GitHub creates a missing Environment on first use, with no rules.
+  - Not covered: `eks-upgrade`, which plans and applies phase by phase behind its own
+    health gates, and `terraform-destroy`, which asks for a typed confirmation.
 - **The plan role holds no write permission at all**, including the state lock — hence
   `-lock=false`, and `-refresh=false` for `workload`, whose in-cluster resources would
   need an Access Entry it deliberately lacks.
@@ -378,7 +394,7 @@ EKS cluster         →   eks-cluster-sg     →   the VPC
 | State bucket | Single shared bucket | Per-account buckets + policies |
 | CI deploy role | `AdministratorAccess` | Sized policy + permission boundary |
 | Human cluster access | hml lists an IAM user and the account **root** | Per-session role, MFA, no standing cluster-admin |
-| Prod approval | Reviewer approves before the job starts | plan → approve-with-plan → apply |
+| Prod approval | `terraform-deploy` asks for it with the plan on screen (§9); the `prod` Environment's own reviewer, which `terraform-destroy` and `eks-upgrade` rely on, also pauses each deploy job before that | Give destroy and upgrade an approval job too, then drop the reviewer from `prod` |
 | Teardown | Ordered, with sweeps | Exercise the sweeps' delete paths |
 | Upgrade readiness | `eks-upgrade` blocks on PDBs that allow no disruption and on a traffic path below two-on-two-nodes; application single replicas and PDB-less workloads are warnings, and failed probe requests a warning, unless `strict` is set | `strict` on by default, once every workload carries replicas and a PDB |
 | Application capacity | One NodePool, Spot first with on-demand fallback; consolidation then moves on-demand nodes onto Spot, so every application node — and the platform pods that spill onto them, gateway and CoreDNS included — runs on Spot | An on-demand base with Spot overflow: two weighted NodePools, the base capped with one node of headroom (a drift launches the replacement first — with no room it goes to Spot) and consolidated only when empty, the Spot pool consolidated when underused; applications on an HPA, with Argo CD ignoring `/spec/replicas` rather than the field leaving the Deployment, which would apply as one replica |

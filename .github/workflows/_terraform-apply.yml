@@ -1,0 +1,239 @@
+# One layer, one environment: plan → approve → apply that exact plan.
+#
+#   plan      saves the plan and shows what it changes on the run page
+#   approve   waits on the `<environment>-approval` Environment's required reviewer;
+#             skipped when the plan changes nothing
+#   apply     applies the saved file; never plans again
+#   cleanup   deletes the saved plan, whatever happened
+#
+# The approval is a job of its own, holding no credential, because the deploy role
+# trusts `environment:<env>`: a reviewer on that Environment would pause the plan too,
+# before there is anything to read.
+#
+# The plan file never becomes a workflow artifact. This repository is public, so anyone
+# signed in to GitHub could download one, and a plan holds sensitive values in clear.
+# It waits in the state bucket, encrypted with the state key, like the state itself.
+#
+# If the state moves while the approval waits, Terraform refuses the file as stale and
+# nothing is applied: run the deploy again.
+name: _terraform-apply
+
+on:
+  workflow_call:
+    inputs:
+      layer:
+        description: foundation or workload
+        type: string
+        required: true
+      environment:
+        description: hml or prod
+        type: string
+        required: true
+      # Exact, not a range — see _terraform-validate.yml.
+      terraform-version:
+        type: string
+        required: false
+        default: "1.16.6"
+    secrets:
+      deploy-role-arn:
+        required: true
+
+permissions:
+  contents: read
+  id-token: write # OIDC
+  actions: read # read the approval Environment's rules
+
+env:
+  LAYER: ${{ inputs.layer }}
+  ENVIRONMENT: ${{ inputs.environment }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      bucket: ${{ steps.save.outputs.bucket }}
+      key: ${{ steps.save.outputs.key }}
+      version: ${{ steps.save.outputs.version }}
+      sha256: ${{ steps.save.outputs.sha256 }}
+    steps:
+      # GitHub creates a missing Environment on first use, with no rules: the approve
+      # job would then pass by itself. So the reviewer is checked, not assumed.
+      - name: Check that the approval has a reviewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NAME="${ENVIRONMENT}-approval"
+          REVIEWERS=$(gh api "repos/$GITHUB_REPOSITORY/environments/$NAME" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length') \
+            || REVIEWERS=0
+          if ! [[ "$REVIEWERS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Environment '$NAME' does not exist or has no required reviewer; nothing would wait for an approval"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+
+      # The DEPLOY role, not the read-only plan role: this plan is the one applied, so
+      # it takes the state lock and refreshes the workload layer's in-cluster resources.
+      - name: Authenticate to AWS and install Terraform
+        uses: gulinux86/ci-templates/.github/actions/aws-terraform-setup@5532dca25b120e3cf5c2396b72b9fb5c5eb3d64c # ci-templates@master, 2026-10-17 (PR #1)
+        with:
+          role: deploy
+          terraform-version: ${{ inputs.terraform-version }}
+          deploy-role-arn: ${{ secrets.deploy-role-arn }}
+
+      - name: Plan
+        id: plan
+        run: |
+          set -euo pipefail
+          terraform -chdir="$LAYER" init -input=false \
+            -backend-config="environments/${ENVIRONMENT}/backend.hcl"
+          terraform -chdir="$LAYER" plan -input=false -out=tfplan \
+            -var-file="environments/${ENVIRONMENT}/terraform.tfvars"
+
+          # Whether there is anything to apply comes from the plan itself. Not from
+          # -detailed-exitcode: setup-terraform's wrapper turns its 2 (changes) into 0,
+          # which would read as "nothing to do" and skip approval and apply alike.
+          # terraform-bin is the binary behind that wrapper, which would also copy
+          # the JSON, sensitive values included, into a step output.
+          "$TERRAFORM_CLI_PATH/terraform-bin" -chdir="$LAYER" show -json tfplan >"$RUNNER_TEMP/plan.json"
+          CHANGES=$(jq -r '.applyable' "$RUNNER_TEMP/plan.json")
+          case "$CHANGES" in
+            true | false) echo "changes=$CHANGES" >>"$GITHUB_OUTPUT" ;;
+            *) echo "::error::the plan does not say whether it is applyable: '$CHANGES'"; exit 1 ;;
+          esac
+
+      - name: Show what it changes
+        run: |
+          set -euo pipefail
+          scripts/plan-summary.sh "$LAYER" "$ENVIRONMENT" \
+            <"$RUNNER_TEMP/plan.json" >>"$GITHUB_STEP_SUMMARY"
+          echo "Full plan: this job's log, step **Plan**." >>"$GITHUB_STEP_SUMMARY"
+
+      # The bucket is versioned: the version id is kept so cleanup removes the file for
+      # good rather than hiding it behind a delete marker.
+      - name: Save the plan
+        id: save
+        if: steps.plan.outputs.changes == 'true'
+        run: |
+          set -euo pipefail
+          BUCKET=$(sed -nE 's/^[[:space:]]*bucket[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' \
+            "$LAYER/environments/${ENVIRONMENT}/backend.hcl")
+          KEY="plans/${ENVIRONMENT}/${LAYER}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tfplan"
+          VERSION=$(aws s3api put-object --bucket "$BUCKET" --key "$KEY" \
+            --body "$LAYER/tfplan" --query VersionId --output text)
+          {
+            echo "bucket=$BUCKET"
+            echo "key=$KEY"
+            echo "version=$VERSION"
+            echo "sha256=$(sha256sum "$LAYER/tfplan" | cut -d' ' -f1)"
+          } >>"$GITHUB_OUTPUT"
+
+  approve:
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}-approval
+    permissions: {}
+    steps:
+      - run: echo "Approved $LAYER for $ENVIRONMENT"
+
+  apply:
+    needs: [plan, approve]
+    # A skipped approval means nothing to approve; a rejected one is a failure.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.approve.result == 'success' ||
+       (needs.approve.result == 'skipped' && needs.plan.outputs.changes == 'false'))
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+
+      # Assumes the write-capable DEPLOY role. Reachable only because this job
+      # declares `environment:` above, which is what makes GitHub stamp the
+      # `environment:<name>` subject claim the role trusts. The Environment's
+      # deployment-branch policy decides whether the job may start at all.
+      - name: Authenticate to AWS and install Terraform
+        uses: gulinux86/ci-templates/.github/actions/aws-terraform-setup@5532dca25b120e3cf5c2396b72b9fb5c5eb3d64c # ci-templates@master, 2026-10-17 (PR #1)
+        with:
+          role: deploy
+          terraform-version: ${{ inputs.terraform-version }}
+          deploy-role-arn: ${{ secrets.deploy-role-arn }}
+
+      - name: Terraform init
+        run: |
+          terraform -chdir="$LAYER" init -input=false \
+            -backend-config="environments/${ENVIRONMENT}/backend.hcl"
+
+      - name: Apply the approved plan
+        if: needs.plan.outputs.changes == 'true'
+        env:
+          BUCKET: ${{ needs.plan.outputs.bucket }}
+          KEY: ${{ needs.plan.outputs.key }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          SHA256: ${{ needs.plan.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          aws s3api get-object --bucket "$BUCKET" --key "$KEY" --version-id "$VERSION" \
+            "$LAYER/tfplan" >/dev/null
+          echo "$SHA256  $LAYER/tfplan" | sha256sum -c -
+          terraform -chdir="$LAYER" apply -input=false tfplan
+
+      # The bastion installs kubectl from an in-region bucket rather than AWS's
+      # public amazon-eks bucket, which lives in us-west-2 — a gateway endpoint
+      # cannot route there and the bastion has no internet, so the cross-region
+      # fetch simply hung. The runner has internet, so it does the fetch once and
+      # copies the binary in. Terraform owns the bucket; it does not own a 50 MB
+      # binary, which would have to sit on disk at plan time.
+      - name: Seed the bastion tooling bucket with kubectl
+        if: inputs.layer == 'foundation'
+        run: |
+          set -euo pipefail
+          BUCKET=$(terraform -chdir=foundation output -raw tooling_bucket)
+          KVER=$(terraform -chdir=foundation output -raw kubectl_version)
+          KEY="kubectl/$KVER/kubectl"
+
+          if aws s3 ls "s3://$BUCKET/$KEY" >/dev/null 2>&1; then
+            echo "already seeded: s3://$BUCKET/$KEY"
+            exit 0
+          fi
+
+          # AWS publishes kubectl to a single bucket in us-west-2, under dated
+          # builds. Discover the newest rather than hardcoding a date that rots.
+          KDATE=$(aws s3 ls "s3://amazon-eks/$KVER/" --region us-west-2 \
+            | awk '{print $2}' | tr -d / | sort | tail -1)
+          [ -n "$KDATE" ] || { echo "no builds under s3://amazon-eks/$KVER/ — is $KVER a full x.y.z version?" >&2; exit 1; }
+          echo "newest build for $KVER is $KDATE"
+
+          aws s3 cp "s3://amazon-eks/$KVER/$KDATE/bin/linux/amd64/kubectl" /tmp/kubectl --region us-west-2
+          chmod +x /tmp/kubectl
+          /tmp/kubectl version --client
+          aws s3 cp /tmp/kubectl "s3://$BUCKET/$KEY"
+          echo "seeded s3://$BUCKET/$KEY"
+
+  cleanup:
+    needs: [plan, approve, apply]
+    # Also after a rejection or a cancelled run.
+    if: always() && needs.plan.outputs.key != ''
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Authenticate to AWS
+        uses: gulinux86/ci-templates/.github/actions/aws-terraform-setup@5532dca25b120e3cf5c2396b72b9fb5c5eb3d64c # ci-templates@master, 2026-10-17 (PR #1)
+        with:
+          role: deploy
+          terraform-version: ${{ inputs.terraform-version }}
+          deploy-role-arn: ${{ secrets.deploy-role-arn }}
+
+      - name: Delete the saved plan
+        env:
+          BUCKET: ${{ needs.plan.outputs.bucket }}
+          KEY: ${{ needs.plan.outputs.key }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: aws s3api delete-object --bucket "$BUCKET" --key "$KEY" --version-id "$VERSION"
