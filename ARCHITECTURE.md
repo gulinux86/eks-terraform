@@ -245,8 +245,11 @@ Delivered by Argo CD (waves 9 and 10), not as an AWS add-on.
   Environment's branch policy is load-bearing:** without it a pull request could
   declare the Environment and mint the deploy claim itself.
 - **Application pipelines get their own roles**, also in `bootstrap` (`ecr.tf`):
-  push (from `main` of the owner's repositories, `repository/apps/*` only, no delete)
-  and read (app-gitops' CI). ECR repositories are created by the pipeline on first
+  push (from `main` of the owner's repositories, only inside ci-templates'
+  `service-release` at listed commits, `repository/apps/*` only, no delete) and read
+  (app-gitops' CI). The workflow refuses an app that is not the calling repository's
+  name, which keeps each repository to its own images; a new version of it needs its
+  SHA in `ecr_push_workflow_shas` and an apply before callers move to it. ECR repositories are created by the pipeline on first
   push, outside Terraform state, so a teardown never deletes an image a values file
   pins. Both trusts list the two `sub` formats GitHub issues — `repo:<owner>/<repo>`
   and the immutable `repo:<owner>@<id>/<repo>@<id>` that newer repositories get; a
