@@ -186,9 +186,9 @@ nós de sistema seguem a versão do cluster, que o CoreDNS fica espalhado entre 
 Deploys nunca são automáticos no merge. A `master` é a única origem de deploy; plans de
 pull request sempre resolvem para `hml`.
 
-Os checks de pull request são **consultivos**: não há branch protection, então eles
-reportam mas não bloqueiam um merge. Deliberado num portfólio de um único mantenedor,
-e a primeira coisa a ligar se isso mudar (§12).
+A `master` é protegida: toda mudança passa por pull request, e `lint`,
+`terraform-test`, `scan / trivy` e `check` (terraform-docs) precisam estar verdes para
+o merge. Não há revisão obrigatória, porque existe um único mantenedor (§12).
 
 Duas roles: a de plan é somente leitura e confiada para `:pull_request`; a de deploy
 escreve e é confiada **só** para `:environment:<env>`. O GitHub só carimba essa claim

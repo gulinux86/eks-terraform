@@ -10,13 +10,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [master, develop, main]
-    paths:
-      - "**.tf"
-      - "**.tfvars"
-      - "**.hcl"
-      - ".trivyignore"
-      - ".github/workflows/security-scan.yml"
-      - ".github/workflows/_security-scan.yml"
+    # No `paths`: a required check that never starts leaves the pull request pending.
   workflow_dispatch:
 
 permissions:
