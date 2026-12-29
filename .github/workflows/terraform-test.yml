@@ -11,12 +11,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [master, develop, main]
-    paths:
-      - "**.tf"
-      - "**.tftest.hcl"
-      - ".github/workflows/terraform-test.yml"
-      - ".github/workflows/_terraform-test.yml"
-      - "scripts/check-layer-contract.sh"
+    # No `paths`: a required check that never starts leaves the pull request pending.
   workflow_dispatch:
 
 permissions:
@@ -34,3 +29,18 @@ jobs:
       # validate, every suite and Trivy, and fails at run time in the layer that
       # reads it — see ARCHITECTURE.md §2.
       contract-script: ./scripts/check-layer-contract.sh
+
+  # One stable name for branch protection to require: the suites are a matrix, so
+  # their check names change whenever a module gains or loses a `tests/` directory.
+  gate:
+    name: terraform-test
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every suite and the layer contract passed
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: |
+          echo "terraform-test: $RESULT"
+          [ "$RESULT" = "success" ]

@@ -16,9 +16,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [master, develop, main]
-    paths:
-      - ".github/workflows/**"
-      - "**.sh"
+    # No `paths`: a required check that never starts leaves the pull request pending.
   workflow_dispatch:
 
 permissions:

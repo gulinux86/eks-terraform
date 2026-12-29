@@ -181,9 +181,9 @@ gap that matters (§12).
 Deploys are never automatic on merge. `master` is the single deploy source;
 pull-request plans always resolve to `hml`.
 
-Pull-request checks are **advisory**: there is no branch protection, so they report
-but do not block a merge. Deliberate for a single-maintainer portfolio, and the first
-thing to turn on if that changes (§12).
+`master` is protected: every change goes through a pull request, and `lint`,
+`terraform-test`, `scan / trivy` and `check` (terraform-docs) must be green to merge.
+No approving review is required, since there is a single maintainer (§12).
 
 Two roles: the plan role is read-only and trusted for `:pull_request`; the deploy role
 is write and trusted **only** for `:environment:<env>`. GitHub stamps that claim only
