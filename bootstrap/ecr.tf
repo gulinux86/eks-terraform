@@ -27,6 +27,11 @@ locals {
 # Push: assumed by an application repository's release workflow, from its default
 # branch only. A pull request builds and scans but never pushes, so it never holds
 # this credential — a branch cannot publish an image that a digest PR could pick up.
+#
+# And only from inside the shared release workflow: `job_workflow_ref` names the
+# reusable workflow the job runs, which the caller cannot choose freely. That workflow
+# refuses an `app` other than the calling repository's name, so the two together keep
+# each repository to its own images although the role covers all of apps/*.
 data "aws_iam_policy_document" "ecr_push_trust" {
   statement {
     effect  = "Allow"
@@ -47,6 +52,12 @@ data "aws_iam_policy_document" "ecr_push_trust" {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
       values   = [for prefix in var.ecr_push_subject_prefixes : "${prefix}:ref:refs/heads/main"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:job_workflow_ref"
+      values   = [for sha in var.ecr_push_workflow_shas : "${var.ecr_push_workflow}@${sha}"]
     }
   }
 }

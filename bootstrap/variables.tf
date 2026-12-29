@@ -69,6 +69,28 @@ variable "ecr_push_subject_prefixes" {
   ]
 }
 
+variable "ecr_push_workflow" {
+  type        = string
+  description = "The reusable workflow allowed to push application images, as owner/repo/path"
+  default     = "gulinux86/ci-templates/.github/workflows/service-release.yml"
+}
+
+# Commits, never `*`: GitHub also resolves a fork's commits through the parent
+# repository, so a wildcard would admit a modified copy of the workflow.
+#
+# To move to a new version: add its SHA and apply, bump the callers (each service,
+# backstage, platform-gitops' CI_TEMPLATES_REF), then remove the old SHA and apply.
+variable "ecr_push_workflow_shas" {
+  type        = list(string)
+  description = "Commits of that workflow trusted with the push role. A caller pinning any other commit cannot push."
+  default     = ["4e868a9a1446b17f7fd30e73ae35e90ab96716ff"] # ci-templates PR #11
+
+  validation {
+    condition     = length(var.ecr_push_workflow_shas) > 0 && alltrue([for sha in var.ecr_push_workflow_shas : can(regex("^[0-9a-f]{40}$", sha))])
+    error_message = "ecr_push_workflow_shas must list full 40-character commit SHAs."
+  }
+}
+
 variable "ecr_push_role_name" {
   type        = string
   description = "Name of the role application release workflows push to ECR with"
