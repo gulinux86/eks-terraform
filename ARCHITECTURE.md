@@ -168,6 +168,9 @@ hands the cluster to Argo CD.
 - **The handover: two `AppProject`s and one root `Application`.** The projects are the
   privilege boundary and live in Terraform, because a boundary stored in the
   repository it governs can be widened by anyone who can commit there.
+  - `apps` may not create a ResourceQuota, LimitRange, NetworkPolicy, Role or
+    RoleBinding either. `platform-gitops` puts a tenant's limits in its namespace, and
+    an application allowed those kinds could overwrite them.
   - Chart repositories count as sources — listing only the Git repository fails every
     chart-based component.
   - **Unguarded coupling:** `platform-gitops` hardcodes five names this layer
