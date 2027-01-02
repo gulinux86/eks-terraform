@@ -2,4 +2,4 @@ apiVersion: v2
 name: argocd-bootstrap
 description: AppProjects and the single root Application that hands the cluster to Argo CD
 type: application
-version: 0.1.0
+version: 0.2.0

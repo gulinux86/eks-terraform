@@ -69,9 +69,24 @@ spec:
     - group: "*"
       kind: "*"
 
-  # Nothing in an application should be creating RBAC that reaches beyond itself.
+  # What limits an application is not the application's to write. platform-gitops
+  # puts a ResourceQuota and a LimitRange in each app-* namespace; an application
+  # that could render one of the same name would replace it with its own.
+  #
+  # RBAC in full, not only the cluster-wide kinds: a RoleBinding to cluster-admin
+  # inside the namespace would let a pod edit that quota through the API.
   namespaceResourceBlacklist:
     - group: rbac.authorization.k8s.io
       kind: ClusterRole
     - group: rbac.authorization.k8s.io
       kind: ClusterRoleBinding
+    - group: rbac.authorization.k8s.io
+      kind: Role
+    - group: rbac.authorization.k8s.io
+      kind: RoleBinding
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+    - group: networking.k8s.io
+      kind: NetworkPolicy
